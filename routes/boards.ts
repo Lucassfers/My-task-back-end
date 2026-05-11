@@ -8,9 +8,10 @@ const router = Router();
 
 const boardSchema = z.object({
   titulo: z.string().min(1, { message: 'Título obrigatório' }),
-  usuarioId: z.string().uuid({ message: 'usuarioId deve ser UUID' }),
   motivo: z.enum(['TRABALHO', 'ESTUDO', 'PESSOAL', 'OUTRO']),
 });
+
+const createBoardSchema = boardSchema;
 
 router.get('/', verificaToken, async (req: any, res) => {
   try {
@@ -82,12 +83,18 @@ router.get('/:id/listas/tasks/comentarios', verificaToken, async (req: any, res)
 });
 
 
-router.post('/', async (req, res) => {
-  const valida = boardSchema.safeParse(req.body);
+router.post('/', verificaToken, async (req, res) => {
+  const valida = createBoardSchema.safeParse(req.body);
   if (!valida.success) {
     return res.status(400).json({ erro: valida.error.format() });
   }
-  const { titulo, motivo, usuarioId } = valida.data;
+
+  const usuarioId = req.userLogadoId;
+  if (!usuarioId) {
+    return res.status(401).json({ erro: 'Usuário não autenticado' });
+  }
+
+  const { titulo, motivo } = valida.data;
   try {
     const novo = await prisma.board.create({
       data: { titulo, motivo, usuarioId },
@@ -99,13 +106,26 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', verificaToken, async (req, res) => {
   const id = Number(req.params.id);
   if (Number.isNaN(id)) return res.status(400).json({ erro: 'id inválido' });
 
   const valida = boardSchema.partial().safeParse(req.body);
   if (!valida.success) {
     return res.status(400).json({ erro: valida.error.format() });
+  }
+
+  const usuarioId = req.userLogadoId;
+  if (!usuarioId) {
+    return res.status(401).json({ erro: 'Usuário não autenticado' });
+  }
+
+  const boardExistente = await prisma.board.findFirst({
+    where: { id, usuarioId }
+  });
+
+  if (!boardExistente) {
+    return res.status(404).json({ erro: 'Board não encontrado ou sem permissão para editar' });
   }
 
   try {
@@ -121,9 +141,23 @@ router.put('/:id', async (req, res) => {
 });
 
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', verificaToken, async (req, res) => {
   const id = Number(req.params.id);
   if (Number.isNaN(id)) return res.status(400).json({ erro: 'id inválido' });
+
+  const usuarioId = req.userLogadoId;
+  if (!usuarioId) {
+    return res.status(401).json({ erro: 'Usuário não autenticado' });
+  }
+
+  const boardExistente = await prisma.board.findFirst({
+    where: { id, usuarioId }
+  });
+
+  if (!boardExistente) {
+    return res.status(404).json({ erro: 'Board não encontrado ou sem permissão para deletar' });
+  }
+
   try {
     const del = await prisma.board.delete({ where: { id } });
     res.status(200).json(del);
@@ -134,7 +168,7 @@ router.delete('/:id', async (req, res) => {
 });
 
 
-router.get("/pesquisa/:termo", async (req: any, res) => {
+router.get("/pesquisa/:termo", verificaToken, async (req: any, res) => {
   const { termo } = req.params
   const usuarioId = req.userLogadoId;
 

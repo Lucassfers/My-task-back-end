@@ -19,10 +19,6 @@ COPY . .
 # Gerar Prisma Client
 RUN npx prisma generate
 
-# Build TypeScript (se necessário para produção)
-# RUN npm run build
-
-# Expor porta do backend
 EXPOSE 3000
 
 # Comando para desenvolvimento (com hot reload)

@@ -25,11 +25,18 @@ router.post("/", async (req, res) => {
         }
 
         if(bcrypt.compareSync(senha, admin.senha)){
+            const jwtKey = process.env.JWT_KEY || process.env.JWT_SECRET
+
+            if (!jwtKey) {
+                res.status(500).json({ erro: "JWT key não configurada" })
+                return
+            }
+
             const token = jwt.sign({
                 adminLogadoId: admin.id,
                 adminLogadoNome: admin.nome,
             },
-            process.env.JWT_KEY as string,
+            jwtKey,
             {expiresIn: "1h"}
         )
         res.status(200).json({
